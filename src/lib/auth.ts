@@ -30,7 +30,7 @@ export function comparePassword(password: string, hash: string): boolean {
 }
 
 export function signToken(payload: UserSessionPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
 }
 
 export function verifyToken(token: string): UserSessionPayload | null {

@@ -1,10 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { decrypt } from '@/lib/crypto';
 import { formatEmailBody } from '../../orders/[id]/remind-manual/route';
 import { notifyTelegramAdmin, esc } from '@/lib/telegram';
 import { addDays, startOfBusinessDay } from '@/lib/datetime';
+import { smtpTlsOptions } from '@/lib/smtp';
+import { timingSafeEqual } from 'crypto';
+
+function tokensMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export async function POST(req: Request) {
   return handleCron(req);
@@ -16,14 +24,12 @@ export async function GET(req: Request) {
 
 async function handleCron(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const tokenParam = searchParams.get('token');
-    
+    // Chỉ nhận Bearer token (Vercel Cron tự gửi CRON_SECRET theo cách này).
+    // Không nhận ?token= vì URL dễ bị ghi vào log/proxy.
     const authHeader = req.headers.get('authorization');
-    let clientToken = tokenParam;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      clientToken = authHeader.substring(7);
-    }
+    const clientToken = authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.substring(7)
+      : null;
 
     // KHÔNG dùng giá trị mặc định hardcode: ai đọc được source là gọi được cron.
     const cronSecret = process.env.CRON_SECRET;
@@ -32,7 +38,7 @@ async function handleCron(req: Request) {
       return NextResponse.json({ error: 'Cron chưa được cấu hình bảo mật.' }, { status: 503 });
     }
 
-    if (!clientToken || clientToken.length !== cronSecret.length || clientToken !== cronSecret) {
+    if (!clientToken || !tokensMatch(clientToken, cronSecret)) {
       return NextResponse.json({ error: 'Không có quyền truy cập.' }, { status: 401 });
     }
 
@@ -41,7 +47,7 @@ async function handleCron(req: Request) {
       where: { id: 'default' },
     });
 
-    let transporter: nodemailer.Transporter | null = null;
+    let transporter: Transporter | null = null;
     if (smtpSettings) {
       try {
         const smtpPassword = decrypt(smtpSettings.smtpPasswordEncrypted);
@@ -53,7 +59,7 @@ async function handleCron(req: Request) {
             user: smtpSettings.smtpUser,
             pass: smtpPassword,
           },
-          tls: { rejectUnauthorized: false },
+          tls: smtpTlsOptions(),
         });
       } catch (err) {
         console.error('SMTP initialization error:', err);

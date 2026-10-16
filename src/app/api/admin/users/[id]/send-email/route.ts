@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import nodemailer from 'nodemailer';
 import { decrypt } from '@/lib/crypto';
 import { createAuditLog } from '@/lib/audit';
+import { smtpTlsOptions } from '@/lib/smtp';
 
 export async function POST(
   req: Request,
@@ -64,9 +65,7 @@ export async function POST(
         user: smtpSettings.smtpUser,
         pass: smtpPassword
       },
-      tls: {
-        rejectUnauthorized: false
-      }
+      tls: smtpTlsOptions()
     });
 
     // 5. Send email

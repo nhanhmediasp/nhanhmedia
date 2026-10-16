@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import nodemailer from 'nodemailer';
 import { decrypt } from '@/lib/crypto';
 import { createAuditLog } from '@/lib/audit';
+import { smtpTlsOptions } from '@/lib/smtp';
 
 // Helper to replace email template variables
 export function formatEmailBody(
@@ -125,10 +126,7 @@ export async function POST(
         user: smtpSettings.smtpUser,
         pass: smtpPassword,
       },
-      tls: {
-        // Do not fail on invalid certificates
-        rejectUnauthorized: false,
-      },
+      tls: smtpTlsOptions(),
     });
 
     // 6. Send email
