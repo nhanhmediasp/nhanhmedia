@@ -61,7 +61,7 @@ Dự án dùng Prisma Migrate. Có 2 tình huống:
 ### Database MỚI (chưa có bảng nào)
 ```bash
 npx prisma migrate deploy
-npx tsx prisma/seed.ts      # tạo tài khoản admin + dữ liệu mẫu
+SEED_ADMIN_PASSWORD='<mat-khau-manh>' ALLOW_SEED_WIPE=1 npx tsx prisma/seed.ts      # tạo tài khoản admin + dữ liệu mẫu
 ```
 
 ### Database ĐANG CHẠY (trước đây tạo bằng `prisma db push`)
@@ -138,7 +138,7 @@ npx prisma migrate status
    npx prisma migrate deploy
 
    # Chạy seed dữ liệu mẫu ban đầu (Tạo admin mặc định):
-   npx prisma db seed
+   SEED_ADMIN_PASSWORD='<mat-khau-manh>' ALLOW_SEED_WIPE=1 npx prisma db seed
    ```
 6. Tiến hành build dự án Next.js sang bản phân phối production:
    ```bash
@@ -194,9 +194,9 @@ Dự án có API tự động kiểm tra đơn hàng sắp hết hạn để g�
 ## 🔑 Tài khoản đăng nhập quản trị mặc định (Sau khi Seed)
 * **Trang quản trị**: Đăng nhập trực tiếp tại trang chủ hoặc màn hình login.
 * **Email**: `admin@example.com`
-* **Mật khẩu**: `123456`
+* **Mật khẩu**: giá trị bạn đặt trong biến môi trường `SEED_ADMIN_PASSWORD` (≥ 12 ký tự). Seed không còn mật khẩu mặc định; ở production seed từ chối chạy nếu thiếu biến này, và cần thêm `ALLOW_SEED_WIPE=1` vì seed xoá dữ liệu nghiệp vụ.
 
-> **Cảnh báo:** Hãy vào mục cấu hình tài khoản cá nhân và đổi mật khẩu quản trị ngay sau khi cài đặt thành công!
+> **Cảnh báo:** Chỉ chạy seed trên database mới. Đổi mật khẩu quản trị nếu bạn từng dùng bản seed cũ (mật khẩu `123456`).
 
 ---
 

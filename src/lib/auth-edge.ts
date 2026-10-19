@@ -10,6 +10,7 @@ export interface UserSessionPayload {
   name: string;
   email: string;
   role: string;
+  iat?: number;
 }
 
 export async function verifyTokenEdge(token: string): Promise<UserSessionPayload | null> {
@@ -64,6 +65,7 @@ export async function verifyTokenEdge(token: string): Promise<UserSessionPayload
       name: payload.name,
       email: payload.email,
       role: payload.role,
+      iat: typeof payload.iat === 'number' ? payload.iat : undefined,
     };
   } catch (error) {
     console.error('verifyTokenEdge error:', error);

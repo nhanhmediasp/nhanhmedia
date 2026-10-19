@@ -1,9 +1,15 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { resolveSeedAdminPassword } from '../src/lib/seed-password';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED_WIPE !== '1') {
+    throw new Error('Seed xoá toàn bộ dữ liệu nghiệp vụ. Ở production phải đặt ALLOW_SEED_WIPE=1 để xác nhận.');
+  }
+  const seedPassword = resolveSeedAdminPassword(process.env);
+
   console.log('Start seeding...');
 
   // 1. Clean database
@@ -21,7 +27,7 @@ async function main() {
 
   // 2. Create users
   const salt = bcrypt.genSaltSync(10);
-  const passwordHash = bcrypt.hashSync('123456', salt);
+  const passwordHash = bcrypt.hashSync(seedPassword.password, salt);
 
   const admin = await prisma.user.create({
     data: {
@@ -362,6 +368,9 @@ async function main() {
 
   console.log('Seeded templates and settings...');
   console.log('Seeding finished successfully!');
+  if (seedPassword.generated) {
+    console.log('Admin admin@example.com — mật khẩu ngẫu nhiên (chỉ hiển thị một lần):', seedPassword.password);
+  }
 }
 
 main()

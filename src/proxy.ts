@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyTokenEdge, getAuthToken } from './lib/auth-edge';
 import { TOKEN_COOKIE_NAME } from './lib/auth';
+import { isSessionActive } from './lib/session';
 
 /**
  * Chỉ các đuôi file tĩnh này mới được bỏ qua kiểm tra đăng nhập.
@@ -70,7 +71,13 @@ export async function proxy(req: NextRequest) {
 
   // 2. Get auth token
   const token = getAuthToken(req);
-  const user = token ? await verifyTokenEdge(token) : null;
+  let user = token ? await verifyTokenEdge(token) : null;
+
+  // Token đúng chữ ký vẫn phải còn hiệu lực phía server (user tồn tại, active,
+  // chưa bị thu hồi phiên). Proxy chạy trên Node.js runtime nên truy vấn được DB.
+  if (user && !(await isSessionActive(user.id, user.iat))) {
+    user = null;
+  }
 
   // 3. User is authenticated
   if (user) {

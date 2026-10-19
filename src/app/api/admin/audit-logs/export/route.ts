@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { csvCell } from '@/lib/csv';
 
 export async function GET(req: Request) {
   try {
@@ -90,7 +91,7 @@ export async function GET(req: Request) {
 
     const csvContent =
       '\ufeff' + // BOM for UTF-8
-      [headers.join(','), ...rows.map((row) => row.map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      [headers.join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\n');
 
     return new Response(csvContent, {
       headers: {

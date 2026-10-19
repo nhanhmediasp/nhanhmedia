@@ -2,6 +2,9 @@ import { hashPassword, comparePassword, signToken, verifyToken } from './auth';
 import { calculateEndDate } from './datetime';
 import { formatEmailBody } from '../app/api/orders/[id]/remind-manual/route';
 import { encrypt, decrypt } from './crypto';
+import { isSessionAllowed } from './session-policy';
+import { csvCell } from './csv';
+import { resolveSeedAdminPassword } from './seed-password';
 import { normalizeCustomerName, normalizeCustomerPhone } from './customer';
 
 function testIdentityNormalization() {
@@ -147,6 +150,69 @@ function testEmailTemplates() {
   console.log(' - Email Template testing PASSED');
 }
 
+
+function assert(cond: boolean, msg: string) {
+  if (!cond) throw new Error('FAILED: ' + msg);
+}
+
+function testSessionRevocation() {
+  console.log('Testing session revocation policy...');
+  const now = Date.now();
+  const iat = Math.floor(now / 1000) - 3600; // token phát hành 1 giờ trước
+  const active = { role: 'admin', status: 'active', sessionsValidAfter: null };
+
+  assert(isSessionAllowed(active, iat), 'active admin with no revocation must be allowed');
+  assert(!isSessionAllowed(null, iat), 'deleted user must be rejected');
+  assert(!isSessionAllowed({ ...active, status: 'locked' }, iat), 'locked user must be rejected');
+  assert(!isSessionAllowed({ ...active, status: 'inactive' }, iat), 'inactive user must be rejected');
+  assert(!isSessionAllowed({ ...active, role: 'member' }, iat), 'demoted user must be rejected');
+  assert(
+    !isSessionAllowed({ ...active, sessionsValidAfter: new Date(now) }, iat),
+    'token issued before revocation must be rejected'
+  );
+  assert(
+    isSessionAllowed({ ...active, sessionsValidAfter: new Date(now - 7200 * 1000) }, iat),
+    'token issued after revocation must be allowed'
+  );
+  assert(
+    !isSessionAllowed({ ...active, sessionsValidAfter: new Date(now) }, undefined),
+    'token without iat must be rejected once revocation exists'
+  );
+  console.log(' - Session revocation testing PASSED');
+}
+
+function testCsvNeutralization() {
+  console.log('Testing CSV formula neutralization...');
+  for (const bad of ['=1+1', '+1', '-1', '@SUM(A1)', '\tcmd', '\rcmd', '=HYPERLINK("http://x","c")']) {
+    assert(csvCell(bad).startsWith(`"'`), 'cell must be prefixed: ' + JSON.stringify(bad));
+  }
+  assert(csvCell('Mozilla/5.0') === '"Mozilla/5.0"', 'plain cell must be unchanged');
+  assert(csvCell('2026-01-01T00:00:00.000Z') === '"2026-01-01T00:00:00.000Z"', 'ISO date must be unchanged');
+  assert(csvCell('say "hi"') === '"say ""hi"""', 'quotes must be doubled');
+  assert(csvCell(null) === '""', 'null becomes empty cell');
+  console.log(' - CSV testing PASSED');
+}
+
+function testSeedPassword() {
+  console.log('Testing seed admin password policy...');
+  let threw = false;
+  try { resolveSeedAdminPassword({ NODE_ENV: 'production' }); } catch { threw = true; }
+  assert(threw, 'production without SEED_ADMIN_PASSWORD must throw');
+
+  for (const weak of ['123456', 'short', 'admin123']) {
+    threw = false;
+    try { resolveSeedAdminPassword({ SEED_ADMIN_PASSWORD: weak }); } catch { threw = true; }
+    assert(threw, 'weak password must be rejected: ' + weak);
+  }
+
+  const ok = resolveSeedAdminPassword({ SEED_ADMIN_PASSWORD: 'a-long-unique-pass-1' });
+  assert(ok.password === 'a-long-unique-pass-1' && !ok.generated, 'provided strong password is used');
+
+  const dev = resolveSeedAdminPassword({});
+  assert(dev.generated && dev.password.length >= 12 && dev.password !== '123456', 'dev fallback is random, not 123456');
+  console.log(' - Seed password testing PASSED');
+}
+
 function runAll() {
   console.log('==================================================');
   console.log('RUNNING AUTOMATED UNIT TESTS FOR NHANH MEDIA APP');
@@ -162,6 +228,12 @@ function runAll() {
     testEmailTemplates();
     console.log('');
     testIdentityNormalization();
+    console.log('');
+    testSessionRevocation();
+    console.log('');
+    testCsvNeutralization();
+    console.log('');
+    testSeedPassword();
     console.log('');
     console.log('==================================================');
     console.log('SUCCESS: ALL AUTOMATED TESTS COMPLETED SUCCESSFULLY!');

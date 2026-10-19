@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
 import { createAuditLog } from '@/lib/audit';
+import { forgetCachedSession } from '@/lib/session';
 
 export async function GET(
   req: Request,
@@ -176,10 +177,20 @@ export async function PUT(
       updateData.passwordHash = hashPassword(password);
     }
 
+    // Thu hồi mọi phiên đã phát hành khi đổi quyền, trạng thái hoặc mật khẩu.
+    if (
+      updateData.role !== user.role ||
+      updateData.status !== user.status ||
+      updateData.passwordHash !== undefined
+    ) {
+      updateData.sessionsValidAfter = new Date();
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id },
       data: updateData,
     });
+    forgetCachedSession(id);
 
     // Prepare new values
     const newValues = {
@@ -277,6 +288,7 @@ export async function DELETE(
     await prisma.user.delete({
       where: { id },
     });
+    forgetCachedSession(id);
 
     await createAuditLog({
       action: 'DELETE_USER',

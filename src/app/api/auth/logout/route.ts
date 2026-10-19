@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { TOKEN_COOKIE_NAME, verifyToken } from '@/lib/auth';
 import { createAuditLog } from '@/lib/audit';
+import { revokeUserSessions } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,6 +11,15 @@ export async function POST(req: NextRequest) {
       const decoded = verifyToken(token);
       if (decoded) {
         actor = decoded;
+      }
+    }
+
+    // Thu hồi token phía server để token đã sao chép không dùng lại được.
+    if (actor) {
+      try {
+        await revokeUserSessions(actor.id);
+      } catch (error) {
+        console.error('Revoke sessions on logout failed:', error);
       }
     }
 
