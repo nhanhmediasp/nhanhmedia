@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import ZaloBotSettings from '@/components/ZaloBotSettings';
 import { Button, Card, CardHeader, CardTitle, CardContent, Input, showToast, PageHeader, MediaPicker } from '@/components/ui';
 import { Globe, Image, Shield, Save, Mail, Settings, Share2, Upload, CreditCard, ExternalLink, Copy, Check, Send, Bot, Zap } from 'lucide-react';
 
@@ -22,7 +23,7 @@ interface WebsiteSettings {
   loginLockDurationMins: number;
 }
 
-type Tab = 'info' | 'images' | 'security' | 'sepay' | 'telegram';
+type Tab = 'info' | 'images' | 'security' | 'sepay' | 'telegram' | 'zalo';
 
 export default function WebsiteSettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('info');
@@ -191,6 +192,7 @@ export default function WebsiteSettingsPage() {
     { id: 'security', label: 'Bảo mật đăng nhập', icon: <Shield className="w-4 h-4" /> },
     { id: 'sepay', label: 'Cấu hình SePay', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'telegram', label: 'Telegram Bot', icon: <Send className="w-4 h-4" /> },
+    { id: 'zalo', label: 'Zalo Bot', icon: <Bot className="w-4 h-4" /> },
   ];
 
   return (
@@ -206,15 +208,15 @@ export default function WebsiteSettingsPage() {
               <span>Cài đặt Email</span>
             </Button>
           </Link>
-          <Button onClick={handleSave} loading={saving} className="flex items-center gap-2 cursor-pointer">
+          {activeTab !== 'zalo' && <Button onClick={handleSave} loading={saving} className="flex items-center gap-2 cursor-pointer">
             <Save className="w-4 h-4" />
             <span>Lưu thay đổi</span>
-          </Button>
+          </Button>}
         </div>
       </PageHeader>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-muted/40 p-1 rounded-xl border border-border w-full sm:w-auto">
+      <div className="flex flex-wrap gap-1 bg-muted/40 p-1 rounded-xl border border-border w-full sm:w-auto">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -240,6 +242,7 @@ export default function WebsiteSettingsPage() {
         </Card>
       ) : (
         <>
+          {activeTab === 'zalo' && <ZaloBotSettings origin={origin} />}
           {/* Tab: Thông tin Website */}
           {activeTab === 'info' && (
             <div className="space-y-6">

@@ -8,6 +8,8 @@ const SECRET_FIELDS = [
   'sepayWebhookSecret',
   'telegramBotToken',
   'telegramWebhookSecret',
+  'zaloBotToken',
+  'zaloWebhookSecret',
   'geminiApiKey',
 ] as const;
 
@@ -36,6 +38,8 @@ export async function GET(req: Request) {
     // Che giá trị bí mật. UI chỉ cần biết đã cấu hình hay chưa;
     // khi lưu, trường nào giữ nguyên mask thì PUT sẽ bỏ qua không ghi đè.
     const masked: Record<string, unknown> = { ...settings };
+    delete masked.zaloLinkCodeHash;
+    delete masked.zaloLinkExpiresAt;
     for (const field of SECRET_FIELDS) {
       masked[field] = settings[field] ? SECRET_MASK : null;
     }
@@ -165,6 +169,8 @@ export async function PUT(req: Request) {
     });
 
     const maskedResponse: Record<string, unknown> = { ...settings };
+    delete maskedResponse.zaloLinkCodeHash;
+    delete maskedResponse.zaloLinkExpiresAt;
     for (const field of SECRET_FIELDS) {
       maskedResponse[field] = settings[field] ? SECRET_MASK : null;
     }

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { createAuditLog } from '@/lib/audit';
-import { notifyTelegramAdmin, esc } from '@/lib/telegram';
+import { esc } from '@/lib/telegram';
+import { scheduleAdminBotNotification } from '@/lib/bot-notifications';
 import { findOrCreateCustomer } from '@/lib/customer';
 import { createOrderWithUniqueCode } from '@/lib/order-code';
 import { calculateEndDate } from '@/lib/datetime';
@@ -245,7 +246,7 @@ export async function POST(req: Request) {
       `💵 <b>Giá tiền:</b> <b>${effectivePrice.toLocaleString('vi-VN')}đ</b>\n` +
       `📅 <b>Thời hạn:</b> ${new Date(newOrder.startDate).toLocaleDateString('vi-VN')} ➔ ${new Date(newOrder.endDate).toLocaleDateString('vi-VN')}`;
 
-    notifyTelegramAdmin(adminMsg).catch(() => {});
+    scheduleAdminBotNotification(adminMsg);
 
     return NextResponse.json({
       message: 'Tạo đơn hàng thành công!',

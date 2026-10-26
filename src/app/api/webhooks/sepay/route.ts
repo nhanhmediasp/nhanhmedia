@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { extractOrderCodeFromContent } from '@/lib/sepay';
 import { createAuditLog } from '@/lib/audit';
-import { sendTelegramMessage, getAdminChatId, esc } from '@/lib/telegram';
+import { esc } from '@/lib/telegram';
+import { notifyAdminBots } from '@/lib/bot-notifications';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
@@ -237,23 +238,16 @@ export async function POST(req: Request) {
         status: 'success',
       });
 
-      // Gửi thông báo Telegram nếu có Admin Chat ID (Đọc từ Cài đặt Website hoặc .env)
-      const teleAdminChatId = await getAdminChatId();
+      // Gửi thông báo tới các kênh bot đã cấu hình.
+      const teleMsg = `<b>🎉 NHẬN THANH TOÁN TỰ ĐỘNG (SEPAY)</b>\n\n` +
+        `📌 <b>Mã đơn:</b> <code>${esc(order.orderCode)}</code>\n` +
+        `👤 <b>Khách hàng:</b> ${esc(order.customer?.name || 'Khách hàng')}\n` +
+        `💵 <b>Số tiền vừa nhận:</b> <code>+${amount.toLocaleString('vi-VN')}đ</code>\n` +
+        `📊 <b>Tổng đã nhận:</b> ${newAmountPaidActual.toLocaleString('vi-VN')}đ / ${currentPrice.toLocaleString('vi-VN')}đ\n` +
+        `⚙️ <b>Trạng thái đơn:</b> ${finalStatus === 'processing' ? '🟢 Đang xử lý' : finalStatus === 'running' ? '✅ Đang chạy' : esc(finalStatus)}\n` +
+        `💬 <b>Nội dung CK:</b> <code>${esc(content || '')}</code>`;
 
-      if (teleAdminChatId) {
-        const teleMsg = `<b>🎉 NHẬN THANH TOÁN TỰ ĐỘNG (SEPAY)</b>\n\n` +
-          `📌 <b>Mã đơn:</b> <code>${esc(order.orderCode)}</code>\n` +
-          `👤 <b>Khách hàng:</b> ${esc(order.customer?.name || 'Khách hàng')}\n` +
-          `💵 <b>Số tiền vừa nhận:</b> <code>+${amount.toLocaleString('vi-VN')}đ</code>\n` +
-          `📊 <b>Tổng đã nhận:</b> ${newAmountPaidActual.toLocaleString('vi-VN')}đ / ${currentPrice.toLocaleString('vi-VN')}đ\n` +
-          `⚙️ <b>Trạng thái đơn:</b> ${finalStatus === 'processing' ? '🟢 Đang xử lý' : finalStatus === 'running' ? '✅ Đang chạy' : esc(finalStatus)}\n` +
-          `💬 <b>Nội dung CK:</b> <code>${esc(content || '')}</code>`;
-
-        await sendTelegramMessage({
-          chatId: teleAdminChatId,
-          text: teleMsg,
-        });
-      }
+      await notifyAdminBots(teleMsg);
 
       return NextResponse.json({
         success: true,
@@ -278,21 +272,14 @@ export async function POST(req: Request) {
         },
       });
 
-      // Báo Telegram Admin nếu giao dịch không khớp đơn
-      const teleAdminChatId = await getAdminChatId();
+      // Báo admin qua các kênh bot nếu giao dịch không khớp đơn.
+      const teleMsg = `<b>⚠️ NHẬN TIỀN CHƯA KHỚP ĐƠN (SEPAY)</b>\n\n` +
+        `💵 <b>Số tiền vừa nhận:</b> <code>+${amount.toLocaleString('vi-VN')}đ</code>\n` +
+        `💬 <b>Nội dung CK:</b> <code>${esc(content || '')}</code>\n` +
+        `🏦 <b>Ngân hàng:</b> ${esc(gateway || '')} - STK: <code>${esc(accountNumber || '')}</code>\n` +
+        `📌 <i>Giao dịch chưa được tự động gán vào đơn hàng nào. Hãy kiểm tra đối soát trên Web.</i>`;
 
-      if (teleAdminChatId) {
-        const teleMsg = `<b>⚠️ NHẬN TIỀN CHƯA KHỚP ĐƠN (SEPAY)</b>\n\n` +
-          `💵 <b>Số tiền vừa nhận:</b> <code>+${amount.toLocaleString('vi-VN')}đ</code>\n` +
-          `💬 <b>Nội dung CK:</b> <code>${esc(content || '')}</code>\n` +
-          `🏦 <b>Ngân hàng:</b> ${esc(gateway || '')} - STK: <code>${esc(accountNumber || '')}</code>\n` +
-          `📌 <i>Giao dịch chưa được tự động gán vào đơn hàng nào. Hãy kiểm tra đối soát trên Web.</i>`;
-
-        await sendTelegramMessage({
-          chatId: teleAdminChatId,
-          text: teleMsg,
-        });
-      }
+      await notifyAdminBots(teleMsg);
 
       return NextResponse.json({
         success: true,

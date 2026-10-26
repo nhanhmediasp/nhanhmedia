@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { createAuditLog } from '@/lib/audit';
-import { notifyTelegramAdmin } from '@/lib/telegram';
+import { scheduleAdminBotNotification } from '@/lib/bot-notifications';
 
 // GET: Fetch all projects with progress and total cost calculations
 export async function GET(req: Request) {
@@ -153,7 +153,7 @@ export async function POST(req: Request) {
       `${newProject.endDate ? `🎯 <b>Hạn hoàn thành:</b> ${new Date(newProject.endDate).toLocaleDateString('vi-VN')}\n` : ''}` +
       `⚙️ <b>Trạng thái:</b> 🟢 Đang chạy`;
 
-    notifyTelegramAdmin(projMsg).catch(() => {});
+    scheduleAdminBotNotification(projMsg);
 
     return NextResponse.json({ project: newProject, message: 'Tạo dự án thành công!' });
   } catch (error) {

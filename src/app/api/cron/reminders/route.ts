@@ -3,7 +3,8 @@ import { prisma } from '@/lib/db';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { decrypt } from '@/lib/crypto';
 import { formatEmailBody } from '../../orders/[id]/remind-manual/route';
-import { notifyTelegramAdmin, esc } from '@/lib/telegram';
+import { esc } from '@/lib/telegram';
+import { scheduleAdminBotNotification } from '@/lib/bot-notifications';
 import { addDays, startOfBusinessDay } from '@/lib/datetime';
 import { smtpTlsOptions } from '@/lib/smtp';
 import { timingSafeEqual } from 'crypto';
@@ -190,7 +191,7 @@ async function handleCron(req: Request) {
                 `📦 <b>Sản phẩm:</b> ${esc(order.product.name)} (${esc(order.variant.name)})\n` +
                 `📅 <b>Ngày hết hạn:</b> ${new Date(order.endDate).toLocaleDateString('vi-VN')}`;
 
-            notifyTelegramAdmin(teleOrderMsg).catch(() => {});
+            scheduleAdminBotNotification(teleOrderMsg);
           }
         }
 
@@ -312,7 +313,7 @@ async function handleCron(req: Request) {
               `📊 <b>Tiến độ:</b> ${project.progress}%\n` +
               `🎯 <b>Hạn hoàn thành:</b> ${new Date(project.endDate!).toLocaleDateString('vi-VN')}`;
 
-          notifyTelegramAdmin(teleProjAlert).catch(() => {});
+          scheduleAdminBotNotification(teleProjAlert);
         }
       }
     }
