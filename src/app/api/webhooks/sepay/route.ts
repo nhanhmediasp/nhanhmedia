@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { extractOrderCodeFromContent } from '@/lib/sepay';
 import { createAuditLog } from '@/lib/audit';
-import { esc } from '@/lib/telegram';
-import { notifyAdminBots } from '@/lib/bot-notifications';
+import { notifyBotEvent, orderBotData, formatBotMoney } from '@/lib/bot-template-notifications';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
@@ -144,7 +143,7 @@ export async function POST(req: Request) {
     for (const candidate of candidateCodes) {
       const found = await prisma.order.findUnique({
         where: { orderCode: candidate },
-        include: { customer: true },
+        include: { customer: true, product: true, variant: true },
       });
       if (found) {
         order = found;
@@ -239,15 +238,11 @@ export async function POST(req: Request) {
       });
 
       // Gửi thông báo tới các kênh bot đã cấu hình.
-      const teleMsg = `<b>🎉 NHẬN THANH TOÁN TỰ ĐỘNG (SEPAY)</b>\n\n` +
-        `📌 <b>Mã đơn:</b> <code>${esc(order.orderCode)}</code>\n` +
-        `👤 <b>Khách hàng:</b> ${esc(order.customer?.name || 'Khách hàng')}\n` +
-        `💵 <b>Số tiền vừa nhận:</b> <code>+${amount.toLocaleString('vi-VN')}đ</code>\n` +
-        `📊 <b>Tổng đã nhận:</b> ${newAmountPaidActual.toLocaleString('vi-VN')}đ / ${currentPrice.toLocaleString('vi-VN')}đ\n` +
-        `⚙️ <b>Trạng thái đơn:</b> ${finalStatus === 'processing' ? '🟢 Đang xử lý' : finalStatus === 'running' ? '✅ Đang chạy' : esc(finalStatus)}\n` +
-        `💬 <b>Nội dung CK:</b> <code>${esc(content || '')}</code>`;
-
-      await notifyAdminBots(teleMsg);
+      const statusLabels: Record<string, string> = { new: 'Mới', processing: 'Đang xử lý', running: 'Đang chạy', expired_soon: 'Sắp hết hạn', expired: 'Hết hạn', cancelled: 'Đã hủy', refunded: 'Đã hoàn tiền' };
+      await notifyBotEvent('payment_received', {
+        ...orderBotData(order), amount_received: formatBotMoney(amount), amount_paid: formatBotMoney(newAmountPaidActual),
+        order_status: statusLabels[finalStatus] || finalStatus, payment_content: content, bank_name: gateway, bank_account: accountNumber,
+      });
 
       return NextResponse.json({
         success: true,
@@ -273,13 +268,9 @@ export async function POST(req: Request) {
       });
 
       // Báo admin qua các kênh bot nếu giao dịch không khớp đơn.
-      const teleMsg = `<b>⚠️ NHẬN TIỀN CHƯA KHỚP ĐƠN (SEPAY)</b>\n\n` +
-        `💵 <b>Số tiền vừa nhận:</b> <code>+${amount.toLocaleString('vi-VN')}đ</code>\n` +
-        `💬 <b>Nội dung CK:</b> <code>${esc(content || '')}</code>\n` +
-        `🏦 <b>Ngân hàng:</b> ${esc(gateway || '')} - STK: <code>${esc(accountNumber || '')}</code>\n` +
-        `📌 <i>Giao dịch chưa được tự động gán vào đơn hàng nào. Hãy kiểm tra đối soát trên Web.</i>`;
-
-      await notifyAdminBots(teleMsg);
+      await notifyBotEvent('payment_unmatched', {
+        amount_received: formatBotMoney(amount), payment_content: content, bank_name: gateway, bank_account: accountNumber,
+      });
 
       return NextResponse.json({
         success: true,

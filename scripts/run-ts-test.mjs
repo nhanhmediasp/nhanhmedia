@@ -4,9 +4,11 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 await mkdir(resolve('scratch'), { recursive: true });
-const output = resolve('scratch', `.zalo-tests-${process.pid}.cjs`);
+const entry = process.argv[2];
+if (!entry) throw new Error('Pass the TypeScript test entry file.');
+const output = resolve('scratch', `.unit-tests-${process.pid}.cjs`);
 try {
-  await build({ entryPoints: ['src/lib/zalo.test.ts'], outfile: output, bundle: true,
+  await build({ entryPoints: [entry], outfile: output, bundle: true,
     platform: 'node', format: 'cjs', packages: 'external' });
   const result = spawnSync(process.execPath, [output], { stdio: 'inherit', env: {
     ...process.env, JWT_SECRET: 'zalo-tests-only-not-for-production',

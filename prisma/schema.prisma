@@ -231,6 +231,19 @@ model EmailTemplate {
   @@map("email_templates")
 }
 
+model BotMessageTemplate {
+  id        String   @id @default(uuid())
+  channel   String
+  event     String
+  body      String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([channel, event])
+  @@map("bot_message_templates")
+}
+
 model EmailLog {
   id           String   @id @default(uuid())
   orderId      String?  @map("order_id")

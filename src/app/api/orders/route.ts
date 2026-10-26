@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { createAuditLog } from '@/lib/audit';
-import { esc } from '@/lib/telegram';
-import { scheduleAdminBotNotification } from '@/lib/bot-notifications';
+import { scheduleBotEvent, orderBotData } from '@/lib/bot-template-notifications';
 import { findOrCreateCustomer } from '@/lib/customer';
 import { createOrderWithUniqueCode } from '@/lib/order-code';
 import { calculateEndDate } from '@/lib/datetime';
@@ -237,16 +236,7 @@ export async function POST(req: Request) {
       status: 'success'
     });
 
-    // Notify Telegram Admin about new order creation
-    const effectivePrice = newOrder.customPrice !== null ? newOrder.customPrice : newOrder.price;
-    const adminMsg = `<b>🛍️ ĐƠN HÀNG MỚI ĐƯỢC TẠO (WEB ADMIN)</b>\n\n` +
-      `📌 <b>Mã đơn:</b> <code>${esc(newOrder.orderCode)}</code>\n` +
-      `📦 <b>Sản phẩm:</b> ${esc(newOrder.product.name)} (${esc(newOrder.variant.name)})\n` +
-      `👤 <b>Khách hàng:</b> ${esc(newOrder.customer.name)} ${newOrder.customer.phone ? `(${esc(newOrder.customer.phone)})` : ''}\n` +
-      `💵 <b>Giá tiền:</b> <b>${effectivePrice.toLocaleString('vi-VN')}đ</b>\n` +
-      `📅 <b>Thời hạn:</b> ${new Date(newOrder.startDate).toLocaleDateString('vi-VN')} ➔ ${new Date(newOrder.endDate).toLocaleDateString('vi-VN')}`;
-
-    scheduleAdminBotNotification(adminMsg);
+    scheduleBotEvent('order_created', orderBotData(newOrder));
 
     return NextResponse.json({
       message: 'Tạo đơn hàng thành công!',

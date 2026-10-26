@@ -36,7 +36,7 @@ export async function getAdminChatId(): Promise<string | null> {
 export interface SendMessageOptions {
   chatId: string | number;
   text: string;
-  parseMode?: 'HTML' | 'Markdown' | 'MarkdownV2';
+  parseMode?: 'HTML' | 'Markdown' | 'MarkdownV2' | null;
   replyMarkup?: any;
 }
 
@@ -86,7 +86,7 @@ export async function sendTelegramMessage(options: SendMessageOptions): Promise<
       body: JSON.stringify({
         chat_id: options.chatId,
         text: options.text,
-        parse_mode: options.parseMode || 'HTML',
+        parse_mode: options.parseMode === undefined ? 'HTML' : options.parseMode || undefined,
         reply_markup: options.replyMarkup,
       }),
     });

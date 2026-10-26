@@ -56,7 +56,7 @@ export default function BackupSettingsPage() {
 
     try {
       const document = JSON.parse(await file.text()) as Record<string, unknown>;
-      if (document.format !== 'nhanh-media-backup' || document.version !== 1) {
+      if (document.format !== 'nhanh-media-backup' || (document.version !== 1 && document.version !== 2)) {
         throw new Error('File không đúng định dạng backup Nhanh Media.');
       }
       const tables = document.tables as Record<string, unknown[]> | undefined;

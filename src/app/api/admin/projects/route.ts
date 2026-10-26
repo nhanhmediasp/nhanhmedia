@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { createAuditLog } from '@/lib/audit';
-import { scheduleAdminBotNotification } from '@/lib/bot-notifications';
+import { scheduleBotEvent, projectBotData } from '@/lib/bot-template-notifications';
 
 // GET: Fetch all projects with progress and total cost calculations
 export async function GET(req: Request) {
@@ -146,14 +146,7 @@ export async function POST(req: Request) {
       newValues: newProject,
     });
 
-    // Notify Telegram Admin about new project creation
-    const projMsg = `<b>📂 DỰ ÁN MỚI ĐƯỢC TẠO</b>\n\n` +
-      `📌 <b>Tên dự án:</b> <b>${newProject.name}</b>\n` +
-      `📅 <b>Ngày bắt đầu:</b> ${new Date(newProject.startDate).toLocaleDateString('vi-VN')}\n` +
-      `${newProject.endDate ? `🎯 <b>Hạn hoàn thành:</b> ${new Date(newProject.endDate).toLocaleDateString('vi-VN')}\n` : ''}` +
-      `⚙️ <b>Trạng thái:</b> 🟢 Đang chạy`;
-
-    scheduleAdminBotNotification(projMsg);
+    scheduleBotEvent('project_created', projectBotData(newProject));
 
     return NextResponse.json({ project: newProject, message: 'Tạo dự án thành công!' });
   } catch (error) {

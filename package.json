@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "npx tsx src/lib/test-all.ts",
-    "test:zalo": "node scripts/test-zalo.mjs",
+    "test:zalo": "node scripts/run-ts-test.mjs src/lib/zalo.test.ts",
+    "test:bot-templates": "node scripts/run-ts-test.mjs src/lib/bot-templates.test.ts",
     "migrate:database": "node scripts/migrate-postgres.mjs",
     "migrate:uploads": "node scripts/migrate-uploads-to-supabase.mjs"
   },

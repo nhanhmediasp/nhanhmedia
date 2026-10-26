@@ -3,8 +3,7 @@ import { prisma } from '@/lib/db';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { decrypt } from '@/lib/crypto';
 import { formatEmailBody } from '../../orders/[id]/remind-manual/route';
-import { esc } from '@/lib/telegram';
-import { scheduleAdminBotNotification } from '@/lib/bot-notifications';
+import { scheduleBotEvent, orderBotData, projectBotData } from '@/lib/bot-template-notifications';
 import { addDays, startOfBusinessDay } from '@/lib/datetime';
 import { smtpTlsOptions } from '@/lib/smtp';
 import { timingSafeEqual } from 'crypto';
@@ -178,20 +177,9 @@ async function handleCron(req: Request) {
             });
             processLogs.push(`Tạo thông báo in-app đơn hàng: "${notifTitle}"`);
 
-            // Telegram Admin Alert
-            const teleOrderMsg = days === 0
-              ? `🔴 <b>CẢNH BÁO: ĐƠN HÀNG ĐÃ HẾT HẠN!</b>\n\n` +
-                `📌 <b>Mã đơn:</b> <code>${esc(order.orderCode)}</code>\n` +
-                `👤 <b>Khách hàng:</b> ${esc(order.customer.name)} ${order.customer.phone ? `(${esc(order.customer.phone)})` : ''}\n` +
-                `📦 <b>Sản phẩm:</b> ${esc(order.product.name)} (${esc(order.variant.name)})\n` +
-                `📅 <b>Ngày hết hạn:</b> ${new Date(order.endDate).toLocaleDateString('vi-VN')}`
-              : `⚠️ <b>NHẮC HẠN: ĐƠN HÀNG SẮP HẾT HẠN (${days} NGÀY)!</b>\n\n` +
-                `📌 <b>Mã đơn:</b> <code>${esc(order.orderCode)}</code>\n` +
-                `👤 <b>Khách hàng:</b> ${esc(order.customer.name)} ${order.customer.phone ? `(${esc(order.customer.phone)})` : ''}\n` +
-                `📦 <b>Sản phẩm:</b> ${esc(order.product.name)} (${esc(order.variant.name)})\n` +
-                `📅 <b>Ngày hết hạn:</b> ${new Date(order.endDate).toLocaleDateString('vi-VN')}`;
-
-            scheduleAdminBotNotification(teleOrderMsg);
+            scheduleBotEvent(days === 0 ? 'order_expired' : 'order_expiring', {
+              ...orderBotData(order), days_remaining: days,
+            });
           }
         }
 
@@ -302,18 +290,9 @@ async function handleCron(req: Request) {
           projectNotifsCreated++;
           processLogs.push(`Tạo thông báo in-app dự án: "${notifTitle}"`);
 
-          // Send Telegram Admin Alert for project deadline / overdue
-          const teleProjAlert = diffDays < 0
-            ? `🔴 <b>CẢNH BÁO: DỰ ÁN ĐÃ QUÁ HẠN!</b>\n\n` +
-              `📌 <b>Tên dự án:</b> <b>${esc(project.name)}</b>\n` +
-              `📊 <b>Tiến độ:</b> ${project.progress}%\n` +
-              `📅 <b>Hạn hoàn thành:</b> ${new Date(project.endDate!).toLocaleDateString('vi-VN')}`
-            : `⚠️ <b>NHẮC HẠN: DỰ ÁN SẮP TỚI HẠN (CÒN ${diffDays} NGÀY)!</b>\n\n` +
-              `📌 <b>Tên dự án:</b> <b>${esc(project.name)}</b>\n` +
-              `📊 <b>Tiến độ:</b> ${project.progress}%\n` +
-              `🎯 <b>Hạn hoàn thành:</b> ${new Date(project.endDate!).toLocaleDateString('vi-VN')}`;
-
-          scheduleAdminBotNotification(teleProjAlert);
+          scheduleBotEvent(diffDays < 0 ? 'project_overdue' : 'project_due', {
+            ...projectBotData(project), days_remaining: Math.max(0, diffDays), days_overdue: Math.max(0, -diffDays),
+          });
         }
       }
     }
