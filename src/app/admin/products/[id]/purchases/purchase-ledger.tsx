@@ -1,18 +1,23 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Button, Card, CardContent, showToast } from '@/components/ui';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { showToast } from '@/components/ui';
+import { Pencil, Plus } from 'lucide-react';
 import { savePurchase } from './actions';
 import { purchaseStatuses, type Purchase } from './types';
 
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const displayDay = (date: string) => date.split('-').reverse().join('/');
-const inputClass = 'mt-1 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm';
-
-export function PurchaseLedger({ productId, rows }: { productId: string; rows: Purchase[] }) {
+export function PurchaseLedger({ productId, productName, rows }: { productId: string; productName: string; rows: Purchase[] }) {
   const [draft, setDraft] = useState<Purchase | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (draft) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [draft]);
+
   function open(row?: Purchase) {
     setError('');
     setDraft(row ?? {
@@ -42,35 +47,52 @@ export function PurchaseLedger({ productId, rows }: { productId: string; rows: P
     }
   }
 
-  return <Card><CardContent>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-sm text-muted-foreground">Tổng chi phí tài nguyên</p>
-        <strong className="text-2xl tabular-nums">{money.format(rows.reduce((sum, row) => sum + row.amount, 0))}</strong></div>
-      {!draft && <Button onClick={() => open()}>Thêm khoản mua</Button>}
-    </div>
-    {draft && <form key={draft.id} onSubmit={submit} className="my-5 space-y-4 border-y border-border py-5">
-      <h2 className="font-semibold">{rows.some(row => row.id === draft.id) ? 'Sửa khoản mua' : 'Thêm khoản mua'}</h2>
-      <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2 text-sm">
-        <label>Tên tài nguyên<input autoFocus required maxLength={200} name="name" placeholder="Canva Edu Admin" defaultValue={draft.name} className={inputClass}/></label>
-        <label>Chi phí (đồng)<input type="number" required min="1" step="1" name="amount" placeholder="100000" defaultValue={draft.amount || ''} className={inputClass}/></label>
-        <label>Nguồn mua<input name="source" maxLength={500} placeholder="Tên người bán, cửa hàng hoặc đường dẫn" defaultValue={draft.source} className={inputClass}/></label>
-        <label>Trạng thái<select name="status" defaultValue={draft.status} className={inputClass}>{Object.entries(purchaseStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label>Ngày mua<input name="purchasedOn" type="date" required defaultValue={draft.purchasedOn} className={inputClass}/></label>
-        <label>Ngày hết hạn (nếu có)<input name="expiresOn" type="date" defaultValue={draft.expiresOn} className={inputClass}/></label>
-        <label className="sm:col-span-2">Ghi chú<textarea name="note" rows={2} maxLength={4000} defaultValue={draft.note} className={inputClass}/></label>
+  const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  return <>
+    <header className="purchase-heading">
+      <div><p>{productName}</p><h1>Chi phí tài nguyên</h1></div>
+      <button className="purchase-button" onClick={() => open()}><Plus size={16} />Thêm khoản mua</button>
+    </header>
+    <section className="purchase-panel" aria-label="Lịch sử mua">
+      <div className="purchase-summary">
+        <div><h2>Lịch sử mua</h2><p>{rows.length} khoản mua</p></div>
+        <div className="purchase-total"><p>Tổng đã chi</p><strong>{money.format(total)}</strong></div>
+      </div>
+      {rows.length === 0 ? <p className="purchase-empty">Sản phẩm này chưa có khoản mua tài nguyên.</p> :
+        <table className="purchase-table">
+          <thead><tr>{['Tài nguyên', 'Nguồn mua', 'Ngày mua', 'Trạng thái', 'Chi phí', ''].map(title =>
+            <th key={title} scope="col" aria-label={title || 'Thao tác'}>{title}</th>)}</tr></thead>
+          <tbody>{rows.map(row => <tr key={row.id}>
+            <td><strong>{row.name}</strong>{row.note && <small>Ghi chú: {row.note}</small>}</td>
+            <td><span className="purchase-mobile-label">Nguồn mua: </span>{row.source || '—'}</td>
+            <td><span className="purchase-mobile-label">Ngày mua: </span>{displayDay(row.purchasedOn)}
+              {row.expiresOn && <small>Hết hạn {displayDay(row.expiresOn)}</small>}</td>
+            <td><span className="purchase-status" data-status={row.status}>{purchaseStatuses[row.status as keyof typeof purchaseStatuses]}</span></td>
+            <td><strong>{money.format(row.amount)}</strong></td>
+            <td><button className="purchase-edit" title="Sửa khoản mua" aria-label={`Sửa khoản mua ${row.name}`} onClick={() => open(row)}><Pencil size={15} /></button></td>
+          </tr>)}</tbody>
+        </table>}
+    </section>
+    <dialog className="purchase-dialog" ref={dialog} aria-labelledby="purchase-form-title"
+      onCancel={event => { event.preventDefault(); if (!saving) setDraft(null); }}>
+      {draft && <form key={draft.id} onSubmit={submit}>
+        <header><h2 id="purchase-form-title">{rows.some(row => row.id === draft.id) ? 'Sửa khoản mua' : 'Thêm khoản mua'}</h2>
+          <p className="purchase-muted">{productName}</p></header>
+      <fieldset disabled={saving}>
+        <label>Tên tài nguyên<input autoFocus required maxLength={200} name="name" placeholder="Canva Edu Admin" defaultValue={draft.name}/></label>
+        <label>Chi phí (đồng)<input type="number" required min="1" step="1" name="amount" placeholder="100000" defaultValue={draft.amount || ''}/></label>
+        <label>Nguồn mua<input name="source" maxLength={500} placeholder="Tên người bán, cửa hàng hoặc đường dẫn" defaultValue={draft.source}/></label>
+        <label>Trạng thái<select name="status" defaultValue={draft.status}>{Object.entries(purchaseStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Ngày mua<input name="purchasedOn" type="date" required defaultValue={draft.purchasedOn}/></label>
+        <label>Ngày hết hạn (nếu có)<input name="expiresOn" type="date" defaultValue={draft.expiresOn}/></label>
+        <label>Ghi chú<textarea name="note" rows={2} maxLength={4000} defaultValue={draft.note}/></label>
       </fieldset>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <div className="flex gap-2"><Button type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu khoản mua'}</Button>
-        <Button type="button" variant="outline" disabled={saving} onClick={() => setDraft(null)}>Hủy</Button></div>
-    </form>}
-    {!rows.length && !draft && <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground">Sản phẩm này chưa có khoản mua tài nguyên.</p>}
-    <ul className="mt-4 divide-y divide-border">{rows.map(row => <li key={row.id} className="py-4 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><strong className="break-all">{row.name}</strong>
-        <strong className="tabular-nums">{money.format(row.amount)}</strong></div>
-      <p className="mt-1">{purchaseStatuses[row.status as keyof typeof purchaseStatuses]} · Mua ngày {displayDay(row.purchasedOn)}{row.expiresOn && ' · Hết hạn ' + displayDay(row.expiresOn)}</p>
-      {row.source && <p className="mt-1 break-words text-muted-foreground">Nguồn mua: {row.source}</p>}
-      {row.note && <p className="mt-1 whitespace-pre-wrap break-words">{row.note}</p>}
-      {!draft && <button type="button" aria-label={`Sửa khoản mua ${row.name}`} className="mt-2 cursor-pointer text-primary hover:underline" onClick={() => { open(row); window.scrollTo({ top: 0 }); }}>Sửa khoản mua</button>}
-    </li>)}</ul>
-  </CardContent></Card>;
+      {error && <p role="alert" className="purchase-error">{error}</p>}
+        <footer>
+          <button type="button" className="purchase-button secondary" disabled={saving} onClick={() => setDraft(null)}>Hủy</button>
+          <button type="submit" className="purchase-button" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu khoản mua'}</button>
+        </footer>
+      </form>}
+    </dialog>
+  </>;
 }

@@ -1,3 +1,5 @@
+import './ledger.css';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -21,10 +23,8 @@ export default async function PurchasesPage({ params }: { params: Promise<{ id: 
     expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? '',
   }));
 
-  return <div className="space-y-5">
-    <Link href="/admin/products" className="text-sm text-muted-foreground hover:underline">← Sản phẩm</Link>
-    <header><h1 className="text-2xl font-bold">Chi phí tài nguyên</h1>
-      <p className="mt-1 text-muted-foreground">{product.name}</p></header>
-    <PurchaseLedger key={id} productId={id} rows={rows} />
+  return <div className="purchase-page">
+    <Link href="/admin/products" className="purchase-back"><ArrowLeft size={15} /> Sản phẩm &amp; Giá</Link>
+    <PurchaseLedger key={id} productId={id} productName={product.name} rows={rows} />
   </div>;
 }
