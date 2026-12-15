@@ -186,6 +186,10 @@ export async function DELETE(
       );
     }
 
+    if (await prisma.resourcePurchase.count({ where: { productId: id } })) {
+      return NextResponse.json({ error: 'Sản phẩm đã có lịch sử mua tài nguyên. Bạn có thể ngưng hoạt động sản phẩm.' }, { status: 400 });
+    }
+
     await prisma.product.delete({
       where: { id },
     });

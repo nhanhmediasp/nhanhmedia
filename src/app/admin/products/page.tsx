@@ -237,6 +237,9 @@ export default function AdminProductsPage() {
 
                   {/* Right: Actions */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0 self-end lg:self-start">
+                    <Link href={`/admin/products/${product.id}/purchases`} className="rounded-xl border border-border px-3.5 py-1.5 text-xs font-semibold hover:bg-muted">
+                      Chi phí tài nguyên
+                    </Link>
                     <Link href={`/admin/products/${product.id}`}>
                       <Button variant="outline" size="sm" className="flex items-center gap-1.5 border-emerald-200 text-emerald-600 hover:bg-emerald-50 cursor-pointer">
                         <Eye className="w-3.5 h-3.5" />

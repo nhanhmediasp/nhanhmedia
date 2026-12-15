@@ -73,11 +73,28 @@ model Product {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   variants ProductVariant[]
+  resourcePurchases ResourcePurchase[]
   orders   Order[]
 
   @@index([status])
   @@index([createdAt])
   @@map("products")
+}
+
+model ResourcePurchase {
+  id          String   @id @default(uuid())
+  productId   String   @map("product_id")
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  name        String
+  amount      Float
+  source      String
+  purchasedOn DateTime @db.Date @map("purchased_on")
+  expiresOn   DateTime? @db.Date @map("expires_on")
+  status      String
+  note        String
+
+  @@index([productId, purchasedOn])
+  @@map("resource_purchases")
 }
 
 model ProductVariant {

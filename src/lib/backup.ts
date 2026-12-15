@@ -2,12 +2,13 @@ import { createHash } from 'crypto';
 import { prisma } from '@/lib/db';
 
 export const BACKUP_FORMAT = 'nhanh-media-backup';
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 const TABLES_IN_CREATE_ORDER = [
   'user',
   'customer',
   'product',
+  'resourcePurchase',
   'productVariant',
   'productVariantPrice',
   'supplier',
@@ -65,7 +66,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 export function validateBackupDocument(value: unknown): BackupDocument {
   if (!isObject(value)) throw new Error('File backup không phải JSON object hợp lệ.');
-  if (value.format !== BACKUP_FORMAT || (value.version !== 1 && value.version !== BACKUP_VERSION)) {
+  if (value.format !== BACKUP_FORMAT || (value.version !== 1 && value.version !== 2 && value.version !== BACKUP_VERSION)) {
     throw new Error('File backup không đúng định dạng hoặc phiên bản chưa được hỗ trợ.');
   }
   if (typeof value.createdAt !== 'string' || !isObject(value.source) || !isObject(value.tables)) {
@@ -73,6 +74,7 @@ export function validateBackupDocument(value: unknown): BackupDocument {
   }
 
   for (const table of TABLES_IN_CREATE_ORDER) {
+    if (value.version < 3 && table === 'resourcePurchase' && value.tables[table] === undefined) continue;
     if (value.version === 1 && table === 'botMessageTemplate' && value.tables[table] === undefined) continue;
     if (!Array.isArray(value.tables[table])) {
       throw new Error(`File backup thiếu bảng ${table}.`);
@@ -95,10 +97,11 @@ export function validateBackupDocument(value: unknown): BackupDocument {
     throw new Error('Backup không có tài khoản admin đang hoạt động với mật khẩu.');
   }
 
-  // Validate the original checksum before converting legacy files to version 2.
-  if (value.version === 1) {
+  // Validate the original checksum before converting legacy files to the current version.
+  if (value.version < BACKUP_VERSION) {
     const normalized: BackupPayload = { ...payload, version: BACKUP_VERSION,
-      tables: { ...payload.tables, botMessageTemplate: payload.tables.botMessageTemplate ?? [] } };
+      tables: { ...payload.tables, resourcePurchase: payload.tables.resourcePurchase ?? [],
+        botMessageTemplate: payload.tables.botMessageTemplate ?? [] } };
     return { ...normalized, checksum: checksum(normalized) };
   }
   return value as unknown as BackupDocument;
